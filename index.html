@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Supplement & Peptide Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {font-family: Arial, sans-serif; margin: 0; padding: 1rem; background:#f9f9f9;}
+    h1 {text-align:center; color:#2c3e50;}
+    .container {max-width:600px; margin:auto; background:#fff; padding:1.5rem; border-radius:8px; box-shadow:0 2px 5px rgba(0,0,0,0.1);}
+    label {display:block; margin-top:0.5rem; font-weight:bold;}
+    input, select, textarea {width:100%; padding:0.5rem; margin-top:0.25rem; border:1px solid #ccc; border-radius:4px;}
+    button {margin-top:1rem; padding:0.75rem 1.5rem; background:#27ae60; color:#fff; border:none; border-radius:4px; cursor:pointer;}
+    button:hover {background:#2ecc71;}
+    .tabs {display:flex; margin-bottom:1rem;}
+    .tab {flex:1; text-align:center; padding:0.5rem; cursor:pointer; background:#ecf0f1;}
+    .tab.active {background:#2c3e50; color:#fff;}
+    .tab-content {display:none;}
+    .tab-content.active {display:block;}
+    table {width:100%; border-collapse:collapse; margin-top:1rem;}
+    th, td {padding:0.5rem; text-align:left; border-bottom:1px solid #ddd;}
+    th {background:#f2f2f2;}
+  </style>
+</head>
+<body>
+  <h1>Supplement & Peptide Tracker</h1>
+  <div class="container">
+    <div class="tabs">
+      <div class="tab active" data-tab="entry">Add Entry</div>
+      <div class="tab" data-tab="summary">Weekly Summary</div>
+    </div>
+    <div id="entry" class="tab-content active">
+      <label>Date (YYYY-MM-DD): <input type="date" id="date" value=""></label>
+      <label>Supplements (comma separated): <input type="text" id="supplements" placeholder="e.g. Catalase, B12, D3"></label>
+      <label>Peptides (comma separated): <input type="text" id="peptides" placeholder="e.g. Palmitoyl-Tetrapeptid-20, GHK-Cu"></label>
+      <label>Exosomes (comma separated): <input type="text" id="exosomes" placeholder="e.g. MSC-Exos"></label>
+      <label>Stress (0-5): <input type="number" id="stress" min="0" max="5" step="0.5"></label>
+      <label>Sleep (0-5): <input type="number" id="sleep" min="0" max="5" step="0.5"></label>
+      <label>Exercise (0-5): <input type="number" id="exercise" min="0" max="5" step="0.5"></label>
+      <label>Alcohol (0-5): <input type="number" id="alcohol" min="0" max="5" step="0.5"></label>
+      <label>Sugar (0-5): <input type="number" id="sugar" min="0" max="5" step="0.5"></label>
+      <label>Notes: <textarea id="notes" rows="2" placeholder="Anything else?"></textarea></label>
+      <button id="addBtn">Add Entry</button>
+    </div>
+    <div id="summary" class="tab-content">
+      <h2>Weekly Summary</h2>
+      <div id="summaryOutput">Loading...</div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'supplementTrackerEntries';
+
+    function getEntries() {
+      const data = localStorage.getItem(STORAGE_KEY);
+      return data ? JSON.parse(data) : [];
+    }
+    function saveEntries(entries) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    }
+    function addEntry() {
+      const date = document.getElementById('date').value || new Date().toISOString().split('T')[0];
+      const supplements = document.getElementById('supplements').value.trim().split(',').map(s=>s.trim()).filter(Boolean);
+      const peptides = document.getElementById('peptides').value.trim().split(',').map(p=>p.trim()).filter(Boolean);
+      const exosomes = document.getElementById('exosomes').value.trim().split(',').map(e=>e.trim()).filter(Boolean);
+      const stress = parseFloat(document.getElementById('stress').value) || 0;
+      const sleep = parseFloat(document.getElementById('sleep').value) || 0;
+      const exercise = parseFloat(document.getElementById('exercise').value) || 0;
+      const alcohol = parseFloat(document.getElementById('alcohol').value) || 0;
+      const sugar = parseFloat(document.getElementById('sugar').value) || 0;
+      const notes = document.getElementById('notes').value.trim();
+
+      const entry = {date, supplements, peptides, exosomes, stress, sleep, exercise, alcohol, sugar, notes};
+      const entries = getEntries();
+      entries.push(entry);
+      saveEntries(entries);
+      alert('Entry added!');
+      // reset form except date
+      document.getElementById('supplements').value = '';
+      document.getElementById('peptides').value = '';
+      document.getElementById('exosomes').value = '';
+      document.getElementById('stress').value = '';
+      document.getElementById('sleep').value = '';
+      document.getElementById('exercise').value = '';
+      document.getElementById('alcohol').value = '';
+      document.getElementById('sugar').value = '';
+      document.getElementById('notes').value = '';
+      document.getElementById('notes').placeholder = 'Anything else?';
+      updateSummary();
+    }
+    function updateSummary() {
+      const entries = getEntries();
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 7);
+      const recent = entries.filter(e => new Date(e.date) >= cutoff);
+      if (recent.length === 0) {
+        document.getElementById('summaryOutput').innerHTML = '<p>No entries in the last 7 days.</p>';
+        return;
+      }
+      const avg = (arr) => arr.reduce((sum, v)=> sum + v, 0) / arr.length;
+      const stressAvg = avg(recent.map(e=> e.stress));
+      const sleepAvg = avg(recent.map(e=> e.sleep));
+      const exerciseAvg = avg(recent.map(e=> e.exercise));
+      const alcoholAvg = avg(recent.map(e=> e.alcohol));
+      const sugarAvg = avg(recent.map(e=> e.sugar));
+      const suppCounts = {};
+      const pepCounts = {};
+      const exoCounts = {};
+      recent.forEach(e => {
+        e.supplements.forEach(s=> { suppCounts[s] = (suppCounts[s]||0)+1; });
+        e.peptides.forEach(p=> { pepCounts[p] = (pepCounts[p]||0)+1; });
+        e.exosomes.forEach(ex=> { exoCounts[ex] = (exoCounts[ex]||0)+1; });
+      });
+      const top5 = (obj) => Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,5);
+      let html = `
+        <p><strong>Entries:</strong> ${recent.length} in the last 7 days</p>
+        <table>
+          <tr><th>Metric</th><th>Average (0-5)</th></tr>
+          <tr><td>Stress</td><td>${stressAvg.toFixed(2)}</td></tr>
+          <tr><td>Sleep</td><td>${sleepAvg.toFixed(2)}</td></tr>
+          <tr><td>Exercise</td><td>${exerciseAvg.toFixed(2)}</td></tr>
+          <tr><td>Alcohol</td><td>${alcoholAvg.toFixed(2)}</td></tr>
+          <tr><td>Sugar</td><td>${sugarAvg.toFixed(2)}</td></tr>
+        </table>
+      `;
+      html += '<h3>Top Supplements</h3>';
+      if (top5(suppCounts).length===0) html += '<p>None</p>';
+      else {
+        html += '<table><th>Supplement</th><th>Count</th>';
+        top5(suppCounts).forEach(([k,v])=> { html += `<tr><td>${k}</td><td>${v}</td></tr>`; });
+        html += '</table>';
+      }
+      html += '<h3>Top Peptides</h3>';
+      if (top5(pepCounts).length===0) html += '<p>None</p>';
+      else {
+        html += '<table><th>Peptide</th><th>Count</th>';
+        top5(pepCounts).forEach(([k,v])=> { html += `<tr><td>${k}</td><td>${v}</td></tr>`; });
+        html += '</table>';
+      }
+      html += '<h3>Top Exosomes</h3>';
+      if (top5(exoCounts).length===0) html += '<p>None</p>';
+      else {
+        html += '<table><th>Exosome</th><th>Count</th>';
+        top5(exoCounts).forEach(([k,v])=> { html += `<tr><td>${k}</td><td>${v}</td></tr>`; });
+        html += '</table>';
+      }
+      document.getElementById('summaryOutput').innerHTML = html;
+    }
+    document.getElementById('addBtn').addEventListener('click', addEntry);
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t=> t.classList.remove('active'));
+        tab.classList.add('active');
+        document.querySelectorAll('.tab-content').forEach(c=> c.classList.remove('active'));
+        document.getElementById(tab.dataset.tab).classList.add('active');
+        if (tab.dataset.tab === 'summary') updateSummary();
+      });
+    });
+    // Initial load
+    updateSummary();
+  </script>
+</body>
+</html>
